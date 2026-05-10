@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jellyfin Viewer - {{ username }}</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0a0a1a;color:#e0e0e0;min-height:100vh}
+.header{background:rgba(15,15,40,0.95);border-bottom:1px solid rgba(255,255,255,0.06);padding:14px 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;backdrop-filter:blur(10px)}
+.header h1{font-size:20px;font-weight:600}.header h1 span{color:#00a4dc}
+.header-right{display:flex;align-items:center;gap:16px}
+.header-right .username{color:#aaaacc;font-size:14px}
+.btn-logout{padding:8px 16px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:6px;color:#aaaacc;font-size:13px;cursor:pointer;text-decoration:none;transition:all .2s}
+.btn-logout:hover{background:rgba(255,60,60,0.15);border-color:rgba(255,60,60,0.3);color:#ff6b6b}
+.container{max-width:1100px;margin:0 auto;padding:20px 24px}
+.stats-bar{display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap}
+.stat-card{background:rgba(20,20,50,0.6);border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:16px 20px;flex:1;min-width:120px}
+.stat-card .number{font-size:28px;font-weight:700;color:#00a4dc}
+.stat-card .label{font-size:12px;color:#8888aa;margin-top:2px;text-transform:uppercase;letter-spacing:.5px}
+.tabs{display:flex;gap:4px;margin-bottom:16px;background:rgba(20,20,50,0.4);border-radius:10px;padding:4px}
+.tab{padding:10px 18px;border-radius:8px;font-size:14px;font-weight:500;cursor:pointer;transition:all .2s;border:none;background:transparent;color:#8888aa}
+.tab:hover{color:#e0e0e0}
+.tab.active{background:rgba(0,164,220,0.15);color:#00a4dc}
+.tab .count{display:inline-block;background:rgba(255,255,255,0.08);border-radius:10px;padding:1px 7px;font-size:11px;margin-left:5px}
+.tab.active .count{background:rgba(0,164,220,0.25)}
+.tab-content{display:none}.tab-content.active{display:block}
+.search-box{width:100%;padding:10px 14px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);border-radius:8px;color:#e0e0e0;font-size:14px;margin-bottom:14px;outline:none;transition:border-color .2s}
+.search-box:focus{border-color:#00a4dc}
+.series-list{list-style:none}
+.series-item{border-radius:8px;margin-bottom:2px;overflow:hidden}
+.series-header{display:flex;align-items:center;padding:10px 14px;cursor:pointer;border-radius:8px;transition:background .15s;gap:10px}
+.series-header:hover{background:rgba(255,255,255,0.04)}
+.series-header .arrow{width:18px;flex-shrink:0;color:#555577;transition:transform .2s;font-size:13px;text-align:center}
+.series-header .arrow.open{transform:rotate(90deg)}
+.series-header .s-name{flex:1;font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.series-header .s-year{font-size:12px;color:#555577;margin-right:8px}
+.series-header .s-count{font-size:12px;color:#8888aa;background:rgba(0,164,220,0.1);padding:2px 8px;border-radius:6px;white-space:nowrap}
+.seasons-wrapper{padding-left:12px;border-left:1px solid rgba(255,255,255,0.05);margin-left:8px;display:none}
+.seasons-wrapper.open{display:block}
+.season-item{margin-bottom:1px}
+.season-header{display:flex;align-items:center;padding:8px 12px;cursor:pointer;border-radius:6px;transition:background .15s;gap:8px;font-size:13px}
+.season-header:hover{background:rgba(255,255,255,0.03)}
+.season-header .arrow{width:14px;flex-shrink:0;color:#555577;transition:transform .2s;font-size:11px;text-align:center}
+.season-header .arrow.open{transform:rotate(90deg)}
+.season-header .sea-name{flex:1}
+.season-header .sea-count{font-size:11px;color:#8888aa}
+.episodes-wrapper{padding-left:16px;border-left:1px solid rgba(255,255,255,0.04);margin-left:6px;display:none}
+.episodes-wrapper.open{display:block}
+.episode-item{display:flex;align-items:center;padding:5px 10px;border-radius:4px;font-size:13px;gap:8px;color:#b0b0c0}
+.episode-item:hover{background:rgba(255,255,255,0.02)}
+.episode-item .ep-num{color:#555577;min-width:28px;text-align:right;font-size:12px}
+.episode-item .ep-name{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.episode-item .ep-year{font-size:11px;color:#555577}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}
+.item-card{background:rgba(20,20,50,0.5);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:12px 14px;transition:border-color .2s,background .2s}
+.item-card:hover{border-color:rgba(0,164,220,0.3);background:rgba(20,20,60,0.7)}
+.item-card .title{font-size:14px;font-weight:600;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item-card .meta{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.item-card .badge{font-size:10px;padding:2px 7px;border-radius:4px;background:rgba(0,164,220,0.12);color:#00a4dc;font-weight:500;text-transform:uppercase;letter-spacing:.3px}
+.item-card .year{font-size:11px;color:#666688}
+.item-card .series-name{font-size:11px;color:#8888aa}
+.empty-state{text-align:center;padding:50px 20px;color:#555577;font-size:15px}
+.loading{text-align:center;padding:50px 20px;color:#8888aa}
+.spinner{width:28px;height:28px;border:3px solid rgba(255,255,255,0.06);border-top-color:#00a4dc;border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 10px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-sub{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,0.06);border-top-color:#00a4dc;border-radius:50%;animation:spin .8s linear infinite;vertical-align:middle;margin-right:6px}
+.error-banner{background:rgba(255,60,60,0.1);border:1px solid rgba(255,60,60,0.2);border-radius:8px;padding:10px 14px;color:#ff6b6b;margin-bottom:14px;font-size:13px;display:none}
+.sub-tabs{display:flex;gap:4px;flex-wrap:wrap}
+.sub-tab{padding:6px 12px;border-radius:6px;font-size:12px;font-weight:500;cursor:pointer;transition:all .2s;border:1px solid rgba(255,255,255,0.06);background:transparent;color:#8888aa}
+.sub-tab:hover{color:#e0e0e0;border-color:rgba(255,255,255,0.12)}
+.sub-tab.active{background:rgba(0,164,220,0.12);border-color:rgba(0,164,220,0.3);color:#00a4dc}
+.sub-tab .count{display:inline-block;background:rgba(255,255,255,0.08);border-radius:8px;padding:0 6px;font-size:10px;margin-left:4px}
+@media(max-width:600px){.container{padding:12px 14px}.grid{grid-template-columns:1fr}.header{padding:10px 14px}.header h1{font-size:16px}.stat-card{min-width:100px;padding:12px 14px}.stat-card .number{font-size:22px}}
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>Jellyfin <span>Viewer</span></h1>
+  <div class="header-right">
+    <span class="username">{{ username }}</span>
+    <a href="{{ url_for('logout') }}" class="btn-logout">Déconnexion</a>
+  </div>
+</div>
+
+<div class="container">
+  <div id="error" class="error-banner"></div>
+
+  <div class="stats-bar" id="stats-bar">
+    <div class="stat-card" id="stat-series-card" style="display:none">
+      <div class="number" id="stat-series">-</div>
+      <div class="label">Séries</div>
+    </div>
+    <div class="stat-card" id="stat-episodes-card" style="display:none">
+      <div class="number" id="stat-episodes">-</div>
+      <div class="label">Épisodes</div>
+    </div>
+    <div class="stat-card" id="stat-movies-card" style="display:none">
+      <div class="number" id="stat-movies">-</div>
+      <div class="label">Films</div>
+    </div>
+    <div class="stat-card" id="stat-fav-card" style="display:none">
+      <div class="number" id="stat-fav">-</div>
+      <div class="label">Favoris</div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="animes">Animes <span class="count" id="tab-count-animes">0</span></button>
+    <button class="tab" data-tab="series">Séries <span class="count" id="tab-count-series">0</span></button>
+    <button class="tab" data-tab="movies">Films <span class="count" id="tab-count-movies">0</span></button>
+    <button class="tab" data-tab="favorites">Favoris <span class="count" id="tab-count-fav">0</span></button>
+  </div>
+
+  <input type="text" class="search-box" id="search" placeholder="Rechercher..." autocomplete="off">
+
+  <div id="tab-animes-content" class="tab-content active">
+    <div id="animes-loading" class="loading"><div class="spinner"></div><p>Chargement des animes...</p></div>
+    <ul class="series-list" id="animes-list"></ul>
+    <div class="empty-state" id="empty-animes" style="display:none">Aucun anime visionné.</div>
+  </div>
+
+  <div id="tab-series-content" class="tab-content">
+    <div id="series-loading" class="loading" style="display:none"><div class="spinner"></div><p>Chargement des séries...</p></div>
+    <ul class="series-list" id="series-list"></ul>
+    <div class="empty-state" id="empty-series" style="display:none">Aucune série visionnée.</div>
+  </div>
+
+  <div id="tab-movies-content" class="tab-content">
+    <div class="loading" id="movies-loading" style="display:none"><div class="spinner"></div><p>Chargement...</p></div>
+    <div class="grid" id="movies-grid"></div>
+    <div class="empty-state" id="empty-movies" style="display:none">Aucun film visionné.</div>
+  </div>
+
+  <div id="tab-favorites-content" class="tab-content">
+    <div class="sub-tabs" id="fav-subtabs" style="display:none;margin-bottom:10px"></div>
+    <div class="loading" id="fav-loading" style="display:none"><div class="spinner"></div><p>Chargement...</p></div>
+    <div class="grid" id="fav-grid"></div>
+    <div class="empty-state" id="empty-fav" style="display:none">Aucun favori.</div>
+  </div>
+</div>
+
+<script>
+let state={animes:null,series:null,movies:null,fav:null};
+let currentTab='animes';
+
+async function api(path){
+  const r=await fetch('/api/users/current/'+path);
+  if(!r.ok)throw new Error(r.status);
+  return r.json();
+}
+
+function escape(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML}
+
+/* ── Series list renderer (shared by animes & series tabs) ── */
+
+function renderSeriesList(items, listId, emptyId){
+  const list=document.getElementById(listId);list.innerHTML='';
+  if(!items.length){document.getElementById(emptyId).style.display='';return}
+  document.getElementById(emptyId).style.display='none';
+  for(const s of items){
+    const li=document.createElement('li');li.className='series-item';
+    li.innerHTML=`<div class="series-header" data-id="${escape(s.Id)}">
+      <span class="arrow">▶</span>
+      <span class="s-name">${escape(s.Name)}</span>
+      <span class="s-year">${s.ProductionYear||''}</span>
+      <span class="s-count">${s.watched_count} ép.</span>
+    </div><div class="seasons-wrapper"></div>`;
+    list.appendChild(li);
+    const hdr=li.querySelector('.series-header');
+    hdr.addEventListener('click',()=>toggleSeries(li,hdr,s.Id));
+  }
+}
+
+async function loadLibrary(key, apiPath, loadingId){
+  document.getElementById(loadingId).style.display='';
+  try{
+    state[key]=await api(apiPath);
+    document.getElementById(loadingId).style.display='none';
+    updateCounts();
+  }catch(e){
+    document.getElementById(loadingId).style.display='none';
+    showError('Erreur chargement');
+  }
+}
+
+function renderLibrary(filter, key, listId, emptyId){
+  const items=filter?state[key].filter(s=>(s.Name||'').toLowerCase().includes(filter)):state[key];
+  renderSeriesList(items, listId, emptyId);
+}
+
+async function toggleSeries(li,hdr,sid){
+  const wrap=li.querySelector('.seasons-wrapper');
+  if(wrap.classList.contains('open')){
+    wrap.classList.remove('open');hdr.querySelector('.arrow').classList.remove('open');
+    return;
+  }
+  hdr.querySelector('.arrow').classList.add('open');
+  if(wrap.dataset.loaded){wrap.classList.add('open');return}
+  wrap.innerHTML='<div style="padding:8px 12px"><span class="loading-sub"></span> Chargement...</div>';
+  wrap.classList.add('open');
+  try{
+    const seasons=await api('series/'+sid+'/seasons');
+    wrap.dataset.loaded='1';wrap.innerHTML='';
+    if(!seasons.length){
+      wrap.innerHTML='<div style="padding:8px 12px;color:#555577;font-size:13px">Aucune saison</div>';
+      return;
+    }
+    for(const sea of seasons){
+      const sd=document.createElement('div');sd.className='season-item';
+      sd.innerHTML=`<div class="season-header" data-id="${escape(sea.Id)}">
+        <span class="arrow">▶</span>
+        <span class="sea-name">${sea.Name||'Saison '+(sea.IndexNumber||'?')}</span>
+        <span class="sea-count">${sea.watched_count} ép.</span>
+      </div><div class="episodes-wrapper"></div>`;
+      wrap.appendChild(sd);
+      sd.querySelector('.season-header').addEventListener('click',()=>toggleSeason(sd,sea.Id));
+    }
+  }catch(e){
+    wrap.innerHTML='<div style="padding:8px 12px;color:#ff6b6b;font-size:13px">Erreur</div>';
+  }
+}
+
+async function toggleSeason(sd,seaid){
+  const wrap=sd.querySelector('.episodes-wrapper');
+  const sh=sd.querySelector('.season-header');
+  if(wrap.classList.contains('open')){
+    wrap.classList.remove('open');sh.querySelector('.arrow').classList.remove('open');
+    return;
+  }
+  sh.querySelector('.arrow').classList.add('open');
+  if(wrap.dataset.loaded){wrap.classList.add('open');return}
+  wrap.innerHTML='<div style="padding:6px 12px"><span class="loading-sub"></span> Chargement...</div>';
+  wrap.classList.add('open');
+  try{
+    const eps=await api('seasons/'+seaid+'/episodes');
+    wrap.dataset.loaded='1';wrap.innerHTML='';
+    if(!eps.length){
+      wrap.innerHTML='<div style="padding:6px 12px;color:#555577;font-size:12px">Aucun épisode</div>';
+      return;
+    }
+    for(const ep of eps){
+      const ed=document.createElement('div');ed.className='episode-item';
+      ed.innerHTML=`<span class="ep-num">${ep.IndexNumber||'?'}</span>
+        <span class="ep-name">${escape(ep.Name||'Épisode '+(ep.IndexNumber||''))}</span>
+        <span class="ep-year">${ep.ProductionYear||''}</span>`;
+      wrap.appendChild(ed);
+    }
+  }catch(e){
+    wrap.innerHTML='<div style="padding:6px 12px;color:#ff6b6b;font-size:13px">Erreur</div>';
+  }
+}
+
+/* ── Movies (lazy) ── */
+let moviesLoaded=false;
+async function ensureMovies(filter){
+  if(!moviesLoaded){
+    document.getElementById('movies-loading').style.display='';
+    try{
+      state.movies=await api('movies');
+      moviesLoaded=true;
+      document.getElementById('movies-loading').style.display='none';
+      updateCounts();
+    }catch(e){
+      document.getElementById('movies-loading').style.display='none';
+      return;
+    }
+  }
+  renderMovies(filter||'');
+}
+
+function renderMovies(filter){
+  const grid=document.getElementById('movies-grid');grid.innerHTML='';
+  const items=filter?state.movies.filter(m=>(m.Name||'').toLowerCase().includes(filter)):state.movies;
+  if(!items.length){document.getElementById('empty-movies').style.display='';return}
+  document.getElementById('empty-movies').style.display='none';
+  for(const m of items){
+    const d=document.createElement('div');d.className='item-card';
+    d.innerHTML=`<div class="title" title="${escape(m.Name)}">${escape(m.Name)}</div>
+      <div class="meta"><span class="badge">${escape(m.TypeLabel||'')}</span>
+      <span class="year">${m.ProductionYear||''}</span></div>`;
+    grid.appendChild(d);
+  }
+}
+
+/* ── Favorites (lazy) ── */
+let favLoaded=false;
+let currentFavLib=null;
+
+function buildFavSubTabs(){
+  const container=document.getElementById('fav-subtabs');
+  if(container.dataset.built){updateFavSubTabs();return}
+  container.dataset.built='1';
+  const libs={};
+  for(const f of state.fav) libs[f.LibraryName||'Autre']=(libs[f.LibraryName||'Autre']||0)+1;
+  const keys=Object.keys(libs).sort();
+  const allBtn=document.createElement('button');
+  allBtn.className='sub-tab active';
+  allBtn.dataset.lib='__all__';
+  container.appendChild(allBtn);
+  const allSpan=document.createElement('span');
+  allSpan.textContent='Toutes ';
+  const allCount=document.createElement('span');allCount.className='count';allCount.textContent=state.fav.length;
+  allSpan.appendChild(allCount);
+  allBtn.appendChild(allSpan);
+  allBtn.addEventListener('click',()=>{currentFavLib=null;updateFavSubTabs();renderFav(document.getElementById('search').value.toLowerCase());});
+  for(const lib of keys){
+    const btn=document.createElement('button');
+    btn.className='sub-tab';
+    btn.dataset.lib=lib;
+    const span=document.createElement('span');
+    span.textContent=lib+' ';
+    const cnt=document.createElement('span');cnt.className='count';cnt.textContent=libs[lib];
+    span.appendChild(cnt);
+    btn.appendChild(span);
+    btn.addEventListener('click',()=>{currentFavLib=lib;updateFavSubTabs();renderFav(document.getElementById('search').value.toLowerCase());});
+    container.appendChild(btn);
+  }
+  container.style.display='';
+}
+
+function updateFavSubTabs(){
+  const container=document.getElementById('fav-subtabs');
+  container.querySelectorAll('.sub-tab').forEach(b=>{
+    b.classList.toggle('active',(currentFavLib===null&&b.dataset.lib==='__all__')||(b.dataset.lib===currentFavLib));
+  });
+}
+
+function getFilteredFav(filterText){
+  let items=state.fav;
+  if(filterText) items=items.filter(f=>(f.Name||'').toLowerCase().includes(filterText));
+  if(currentFavLib) items=items.filter(f=>(f.LibraryName||'Autre')===currentFavLib);
+  return items;
+}
+
+async function ensureFav(filter){
+  if(!favLoaded){
+    document.getElementById('fav-loading').style.display='';
+    try{
+      state.fav=await api('favorites');
+      favLoaded=true;
+      document.getElementById('fav-loading').style.display='none';
+      updateCounts();
+      buildFavSubTabs();
+    }catch(e){
+      document.getElementById('fav-loading').style.display='none';
+      return;
+    }
+  }
+  renderFav(filter||'');
+}
+
+function renderFav(filter){
+  const grid=document.getElementById('fav-grid');grid.innerHTML='';
+  const items=getFilteredFav(filter);
+  if(!items.length){document.getElementById('empty-fav').style.display='';return}
+  document.getElementById('empty-fav').style.display='none';
+  for(const f of items){
+    const d=document.createElement('div');d.className='item-card';
+    d.innerHTML=`<div class="title" title="${escape(f.Name)}">${escape(f.Name)}</div>
+      <div class="meta"><span class="badge">${escape(f.TypeLabel||'')}</span>
+      <span class="year">${f.ProductionYear||''}</span>
+      ${f.LibraryName?`<span class="badge" style="background:rgba(100,200,100,0.12);color:#8c8">${escape(f.LibraryName)}</span>`:''}
+      ${f.SeriesName?`<span class="series-name">${escape(f.SeriesName)}</span>`:''}</div>`;
+    grid.appendChild(d);
+  }
+}
+
+/* ── Stats (client-side) ── */
+function updateCounts(){
+  const ac=state.animes?state.animes.length:0;
+  const sc=state.series?state.series.length:0;
+  const ae=state.animes?state.animes.reduce((a,s)=>a+s.watched_count,0):0;
+  const se=state.series?state.series.reduce((a,s)=>a+s.watched_count,0):0;
+  const ec=ae+se;
+  const tc=ac+sc;
+  const mc=state.movies?state.movies.length:0;
+  const fc=state.fav?state.fav.length:0;
+
+  document.getElementById('stat-series-card').style.display=tc?'':'none';
+  document.getElementById('stat-episodes-card').style.display=ec?'':'none';
+  document.getElementById('stat-movies-card').style.display=mc?'':'none';
+  document.getElementById('stat-fav-card').style.display=fc?'':'none';
+
+  document.getElementById('stat-series').textContent=tc;
+  document.getElementById('stat-episodes').textContent=ec;
+  document.getElementById('stat-movies').textContent=mc;
+  document.getElementById('stat-fav').textContent=fc;
+
+  document.getElementById('tab-count-animes').textContent=ac;
+  document.getElementById('tab-count-series').textContent=sc;
+  document.getElementById('tab-count-movies').textContent=mc;
+  document.getElementById('tab-count-fav').textContent=fc;
+}
+
+/* ── Tab switching ── */
+function switchTab(tab){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+  document.querySelector(`.tab[data-tab="${tab}"]`).classList.add('active');
+  document.getElementById('tab-'+tab+'-content').classList.add('active');
+  currentTab=tab;
+  const v=(document.getElementById('search').value||'').toLowerCase();
+
+  if(tab==='animes') renderLibrary(v,'animes','animes-list','empty-animes');
+  else if(tab==='series') renderLibrary(v,'series','series-list','empty-series');
+  else if(tab==='movies') ensureMovies(v);
+  else ensureFav(v);
+}
+
+document.querySelectorAll('.tab').forEach(t=>{
+  t.addEventListener('click',()=>switchTab(t.dataset.tab));
+});
+
+/* ── Search ── */
+let searchTimer;
+document.getElementById('search').addEventListener('input',function(){
+  clearTimeout(searchTimer);
+  const v=this.value.toLowerCase();
+  searchTimer=setTimeout(()=>{
+    if(currentTab==='animes') renderLibrary(v,'animes','animes-list','empty-animes');
+    else if(currentTab==='series') renderLibrary(v,'series','series-list','empty-series');
+    else if(currentTab==='movies'){if(moviesLoaded)renderMovies(v)}
+    else if(currentTab==='favorites'){if(favLoaded)renderFav(v)}
+  },200);
+});
+
+/* ── Init ── */
+function showError(m){
+  const e=document.getElementById('error');
+  e.textContent=m;e.style.display='';
+  setTimeout(()=>{e.style.display='none'},5000);
+}
+
+loadLibrary('animes','series/animes','animes-loading').then(()=>renderLibrary('','animes','animes-list','empty-animes'));
+loadLibrary('series','series/series','series-loading');
+</script>
+</body>
+</html>
